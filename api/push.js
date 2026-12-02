@@ -1,5 +1,5 @@
 // POST /api/push  — agent trên máy vast gửi trạng thái, nhận lại lệnh chờ xử lý.
-import { K, STATUS_TTL, checkEnv, isAgent, pipeline, readBody, send, touchHistory } from "./_lib.js";
+import { K, STATUS_TTL, checkEnv, isAgent, paperKey, pipeline, readBody, send, touchHistory } from "./_lib.js";
 
 const MAX_BYTES = 900_000;
 
@@ -41,6 +41,9 @@ export default async function handler(req, res) {
     ["DEL", K.cmd(id)],
     ["GET", K.watch(id)],
   ];
+  // bài báo khai báo sẵn từ máy (VM_PAPER / vm_start(paper=...)): chỉ gắn nếu dashboard chưa gắn tay
+  const declared = String(status.paper || "").replace(/\s+/g, " ").trim().slice(0, 200);
+  if (declared) cmds.push(["HSETNX", K.paper, paperKey(status.instance_id, id), declared], ["SADD", K.papers, declared]);
   for (const e of events.slice(0, 50)) cmds.push(["LPUSH", K.events, JSON.stringify({ ...e, machine: id, name: status.name })]);
   if (events.length) cmds.push(["LTRIM", K.events, 0, 199]);
   for (const r of cmd_results.slice(0, 20)) cmds.push(["LPUSH", K.res(id), JSON.stringify(r)]);

@@ -11,6 +11,7 @@ Biến môi trường:
   VM_PATTERN    regex tiến trình theo dõi (mặc định python|torchrun|accelerate|deepspeed)
   VM_EXCLUDE    regex loại trừ
   VM_RUNS_DIR   thư mục file metrics *.jsonl (mặc định ~/.vast_monitor/runs)
+  VM_PAPER      tên bài báo của máy này (gắn sẵn trên dashboard, có thể sửa lại trên web)
   NTFY_TOPIC    nếu có: gửi thông báo tới https://ntfy.sh/<topic> khi tiến trình / run kết thúc
 """
 import fcntl
@@ -42,7 +43,7 @@ def _load_container_env():
 
 _load_container_env()
 
-VERSION = "1.4"
+VERSION = "1.5"
 HOME = os.path.expanduser("~")
 STATE_DIR = os.path.join(HOME, ".vast_monitor")
 RUNS_DIR = os.path.expanduser(os.environ.get("VM_RUNS_DIR", os.path.join(STATE_DIR, "runs")))
@@ -530,6 +531,7 @@ def main():
                 notify(e)
             pending_events.extend(new_ev)
             st.update({"id": MACHINE_ID, "instance_id": INSTANCE_ID, "name": NAME, "agent": VERSION,
+                       "paper": os.environ.get("VM_PAPER", "").strip() or None,
                        "hostname": socket.gethostname(), "interval": INTERVAL,
                        "gpu_count": os.environ.get("GPU_COUNT"), "public_ip": os.environ.get("PUBLIC_IPADDR"),
                        "events": pending_events[-50:], "cmd_results": pending_results[-20:]})

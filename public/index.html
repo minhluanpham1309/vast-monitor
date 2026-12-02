@@ -65,13 +65,30 @@ main{padding:18px 20px;max-width:1500px;margin:0 auto}
 .hlabels{display:flex;gap:2px;font-size:10.5px;color:var(--muted);margin-top:4px}
 .hlabels span{flex:1;text-align:center;overflow:hidden;white-space:nowrap}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
-.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-start;justify-content:center;padding:6vh 16px;z-index:30;overflow:auto}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-start;justify-content:center;padding:6vh 16px;z-index:60;overflow:auto}
 .modal{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;width:min(980px,100%);box-shadow:0 10px 40px rgba(0,0,0,.35)}
 tr.selrow td{background:color-mix(in srgb,var(--accent) 7%,transparent)}
 tr.totrow td{border-top:2px solid var(--line);border-bottom:0}
 button:disabled{opacity:.45;cursor:not-allowed}
 input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);cursor:pointer}
 .mbtns{display:flex;gap:6px}
+.paperchip{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:2px 9px;border-radius:99px;font-size:12px;min-height:0;
+  border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));background:color-mix(in srgb,var(--accent) 9%,transparent);color:var(--text)}
+.paperchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.paperchip.empty{border-style:dashed;background:transparent;color:var(--muted)}
+.paperchip.empty.warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 55%,var(--line))}
+.paperchip:hover{border-color:var(--accent)}
+.pline{margin:4px 0 2px;min-width:0}
+.pbanner{border:1px solid color-mix(in srgb,var(--warn) 45%,var(--line));background:color-mix(in srgb,var(--warn) 8%,transparent);
+  border-radius:10px;padding:10px 12px;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.pbanner .pbtns{display:flex;gap:6px;flex-wrap:wrap;width:100%}
+.pmodal{width:min(520px,100%)}
+.pmodal input{width:100%;margin-top:4px;font-size:15px;padding:9px 10px}
+.pquick{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.pmodal .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.pfilter select{max-width:240px}
+.pbar{display:inline-block;width:60px;height:6px;background:var(--line);border-radius:3px;vertical-align:middle;position:relative;overflow:hidden}
+.pbar i{position:absolute;inset:0 auto 0 0;background:var(--accent)}
 .rbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
 .chips{display:flex;gap:4px;flex-wrap:wrap}
 .chipf{border:1px solid var(--line);background:transparent;border-radius:99px;padding:3px 10px;font-size:12px;color:var(--muted)}
@@ -155,6 +172,10 @@ pre.log{background:var(--logbg);color:var(--logtext);font:12px/1.45 var(--mono);
   .dhrow{grid-template-columns:1fr auto auto;row-gap:2px}
   .dhrow > div:last-child{grid-column:1 / -1}
   .hide-m{display:none}
+  .pfilter{width:100%} .pfilter select{max-width:none;width:100%}
+  .pmodal{min-height:auto!important;border-radius:12px!important;margin:auto 0;padding:16px!important}
+  #pBg{align-items:center;padding:16px}
+  .dhead .paperchip{order:4}
   .rbar .sp{display:none}
   .rhead .rmeta, .rhead .rbrief{margin-left:0;padding-left:20px;flex-basis:100%;box-sizing:border-box}
   .rbar label{margin-left:auto}
@@ -258,6 +279,55 @@ header h1{font-size:16px;margin:0 6px 0 0}
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// ---------- bài báo gắn với máy
+const pkM = m => m.instance_id ? "i:" + m.instance_id : "m:" + m.id;               // máy đang chạy
+const pkR = r => r.instance_id ? "i:" + r.instance_id : "m:" + (r.h?.id || r.key);  // dòng lịch sử
+const paperOf = key => S.data?.papers?.map?.[key] || "";
+function paperChip(key, opts = {}){
+  const p = paperOf(key);
+  return p ? `<button class="paperchip" data-paper="${esc(key)}" title="Bài báo: ${esc(p)} — bấm để sửa">📄 <span>${esc(p)}</span></button>`
+    : `<button class="paperchip empty${opts.warn ? " warn" : ""}" data-paper="${esc(key)}" title="Gắn tên bài báo cho máy này">＋ Gắn bài báo</button>`;
+}
+function paperModal(){
+  const key = S.paperEdit, cur = paperOf(key);
+  const list = S.data?.papers?.list || [];
+  const m = S.data?.machines.find(x => pkM(x) === key);
+  const label = m?.name || (key.startsWith("i:") ? "instance " + key.slice(2) : key.slice(2));
+  return `<div class="modal-bg" id="pBg"><div class="modal pmodal" role="dialog" aria-modal="true" aria-labelledby="pT">
+    <div class="dhead"><h2 id="pT">Bài báo của máy</h2><span class="sub">${esc(label)}</span></div>
+    <label class="sub" for="pIn">Tên bài báo</label>
+    <input id="pIn" list="pList" value="${esc(cur)}" placeholder="vd: ViSportSent, VN-MSASar, NamBoQA…" autocomplete="off">
+    <datalist id="pList">${list.map(x => `<option value="${esc(x)}">`).join("")}</datalist>
+    ${list.length ? `<div class="pquick">${list.slice(0, 12).map(x => `<button class="chipf ${x === cur ? "on" : ""}" data-pq="${esc(x)}">${esc(x)}</button>`).join("")}</div>` : ""}
+    <div class="sub" style="margin-top:8px">Tên này đi theo máy sang tab Lịch sử thuê để lọc và cộng chi phí theo bài báo.</div>
+    <div class="actions">
+      ${cur ? `<button class="sm danger" id="pClear" style="margin-right:auto">Bỏ gắn</button>` : ""}
+      <button class="sm" id="pCancel">Huỷ</button><button class="sm primary" id="pSave">Lưu</button></div>
+  </div></div>`;
+}
+async function savePaper(key, paper){
+  try {
+    const r = await api("/api/papers", { method: "POST", body: JSON.stringify({ key, paper }) });
+    if (S.data) S.data.papers = { map: r.map, list: r.list };
+    toast(paper ? `Đã gắn "${paper}"` : "Đã bỏ gắn bài báo");
+  } catch (e){ toast("Lỗi: " + e.message); }
+  S.paperEdit = null; render(true);
+}
+function bindPapers(){
+  document.querySelectorAll("[data-paper]").forEach(b => b.onclick = e => {
+    e.stopPropagation(); S.paperEdit = b.dataset.paper; render(true);
+    setTimeout(() => { const i = $("#pIn"); if (i){ i.focus(); i.select(); } }, 0);
+  });
+  if (!S.paperEdit) return;
+  const close = () => { S.paperEdit = null; render(true); };
+  $("#pCancel")?.addEventListener("click", close);
+  $("#pBg")?.addEventListener("click", e => { if (e.target.id === "pBg") close(); });
+  $("#pSave")?.addEventListener("click", () => savePaper(S.paperEdit, $("#pIn").value.trim()));
+  $("#pClear")?.addEventListener("click", () => savePaper(S.paperEdit, ""));
+  $("#pIn")?.addEventListener("keydown", e => { if (e.key === "Enter") savePaper(S.paperEdit, e.target.value.trim()); });
+  document.querySelectorAll("[data-pq]").forEach(b => b.onclick = () => savePaper(S.paperEdit, b.dataset.pq));
+}
+
 const isMobile = () => window.matchMedia("(max-width: 640px)").matches;
 /** Gắn data-label (lấy từ tiêu đề cột) cho mỗi ô, để trên điện thoại bảng hiện thành thẻ. */
 function labelTables(){
@@ -278,7 +348,7 @@ window.addEventListener("resize", () => { if (window.innerWidth === _rw) return;
 function lsGet(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } }
 function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 
-const S = { runOpen: {}, runPage: {}, runPer: lsGet("vm.runper", 10), runFilter: "all", view: lsGet("vm.view", "dash"), sideCol: lsGet("vm.sidecol", false), sideOpen: false, hist: null, charges: {}, hSel: new Set(), hDays: lsGet("vm.hdays", 7), sumOpen: false, hMode: lsGet("vm.hmode", "week"), hRef: Date.now(),
+const S = { paperEdit: null, hPaper: lsGet("vm.hpaper", ""), runOpen: {}, runPage: {}, runPer: lsGet("vm.runper", 10), runFilter: "all", view: lsGet("vm.view", "dash"), sideCol: lsGet("vm.sidecol", false), sideOpen: false, hist: null, charges: {}, hSel: new Set(), hDays: lsGet("vm.hdays", 7), sumOpen: false, hMode: lsGet("vm.hmode", "week"), hRef: Date.now(),
   token: lsGet("vm.token", ""), data: null, sel: lsGet("vm.sel", null), logTab: 0, watch: null,
   seenEvents: new Set(lsGet("vm.seen", [])), seenRes: new Set(), timer: null, err: "" };
 
@@ -348,7 +418,7 @@ function evText(e){
 // ------------------------------------------------------------ render
 function render(force){
   const app = $("#app");
-  if (!force && document.activeElement?.tagName === "SELECT"){ S.dirty = true; return; }
+  if (!force && (document.activeElement?.tagName === "SELECT" || S.paperEdit)){ S.dirty = true; return; }
   S.dirty = false;
   if (!S.token){
     app.innerHTML = `<form class="login" id="lf"><h2>Vast Monitor</h2><div class="sub">Nhập VIEW_TOKEN đã đặt trên Vercel.</div>
@@ -368,6 +438,7 @@ function render(force){
       <button id="bR" aria-label="Làm mới">↻<span class="hide-m"> Làm mới</span></button>
       <span class="sub">${d ? "cập nhật " + ago(d.now) : ""}</span>${S.err ? `<span class="sub" style="color:var(--err)">${esc(S.err)}</span>` : ""}
     </header>
+    ${S.paperEdit ? paperModal() : ""}
     <main>${S.view === "history" ? historyView() : S.view === "dash" ? dashboardView() : d ? grid(d) + detail(d) + events(d) : `<div class="empty">Đang tải…</div>`}</main></div></div>`;
   bind();
   if (keep.val != null && $("#wTarget")) $("#wTarget").value = keep.val;
@@ -389,6 +460,7 @@ function grid(d){
       <div class="bar mem" title="VRAM ${fmtMB(x.mem_used)} / ${fmtMB(x.mem_total)}"><i style="width:${pct(x.mem_used, x.mem_total)}%"></i></div></div>`).join("");
     return `<div class="card ${S.sel === m.id ? "sel" : ""}" data-id="${esc(m.id)}">
       <div class="top"><span class="name">${esc(m.name)}</span><span class="badge b-${cls}">${esc(label)}</span></div>
+      <div class="pline">${paperChip(pkM(m), { warn: true })}</div>
       <div class="sub mono">${esc(m.instance_id ? "instance " + m.instance_id : m.hostname)}${m.public_ip ? " · " + esc(m.public_ip) : ""}</div>
       ${gpus ? `<div class="sub" style="margin-top:8px">${esc(m.gpus[0].name)} × ${m.gpus.length} · util / VRAM</div>${gpus}` : ""}
       <div class="stats"><span>Tiến trình <b>${roots}</b></span>${m.runs?.length ? `<span>Run đang chạy <b>${runs}</b></span>` : ""}
@@ -407,7 +479,7 @@ function detail(d){
   const m = d.machines.find(x => x.id === S.sel);
   if (!m) return "";
   const [cls, label] = stateOf(m);
-  let h = `<section class="detail"><div class="dhead"><h2>${esc(m.name)}</h2><span class="badge b-${cls}">${esc(label)}</span>
+  let h = `<section class="detail"><div class="dhead"><h2>${esc(m.name)}</h2><span class="badge b-${cls}">${esc(label)}</span>${paperChip(pkM(m), { warn: true })}
     <span class="sp"></span><button class="sm danger" id="bDel">Xoá máy</button></div>
     <div class="kv"><div><span>Host</span>${esc(m.hostname)}</div><div><span>Load</span>${(m.load || []).join(" ")}${m.ncpu ? ` (${m.ncpu} CPU)` : ""}</div>
     <div><span>RAM</span>${m.mem ? fmtMB(m.mem.used) + " / " + fmtMB(m.mem.total) : "–"}</div>
@@ -654,6 +726,7 @@ function dashboardView(){
       const lastKV = run?.last ? Object.entries(run.last).filter(([k]) => !k.startsWith("_")).slice(0, 3).map(([k, v]) => `${esc(k)} <b>${fmtNum(v)}</b>`).join(" · ") : "";
       return `<div class="card dcard" data-open="${esc(m.id)}" tabindex="0" role="button" aria-label="Mở ${esc(m.name)}">
         <div class="top"><span class="name">${esc(m.name)}</span><span class="badge b-${cls}">${esc(label)}</span></div>
+        <div class="pline">${paperChip(pkM(m), { warn: true })}</div>
         <div class="sub">${m.gpus?.length ? `${esc(m.gpus[0].name)} × ${m.gpus.length}` : "Không có GPU"} · uptime ${fmtDur(m.uptime_s)}</div>
         ${gpus}
         ${run ? `<div class="drun"><span class="mono">${esc(run.name)}</span>${lastKV ? `<div class="sub">${lastKV}</div>` : ""}</div>` : ""}
@@ -663,6 +736,10 @@ function dashboardView(){
     }).join("")}</div>`;
   }
   const nLive = d ? d.machines.filter(m => stateOf(m)[0] === "running").length : 0;
+  const untagged = d ? d.machines.filter(m => stateOf(m)[0] !== "stopped" && !paperOf(pkM(m))) : [];
+  const banner = untagged.length ? `<div class="pbanner" role="status"><b>${untagged.length} máy chưa gắn bài báo</b>
+      <span class="sub">Gắn để biết máy đang chạy cho bài nào và cộng chi phí theo bài.</span>
+      <div class="pbtns">${untagged.map(m => `<button class="sm" data-paper="${esc(pkM(m))}">＋ ${esc(m.name)}</button>`).join("")}</div></div>` : "";
 
   // ---- khối 2: lịch sử 7 ngày
   let hist = `<div class="empty">Đang tải lịch sử…</div>`;
@@ -687,13 +764,13 @@ function dashboardView(){
       <h3 style="margin-top:4px">Chi phí theo ngày (USD)</h3>
       <div class="hbars">${vals.map((v, i) => `<div class="b" title="${days[i].toLocaleDateString("vi-VN")}: ${money(v)} · ${hrsDay[i].toFixed(1)} giờ"><i style="height:${(v / max * 100).toFixed(1)}%"></i></div>`).join("")}</div>
       <div class="hlabels">${days.map(dd => `<span>${mob ? dd.getDate() + "/" + (dd.getMonth() + 1) : dd.toLocaleDateString("vi-VN", { weekday: "short" }) + " " + dd.getDate() + "/" + (dd.getMonth() + 1)}</span>`).join("")}</div>
-      <div class="dhist">${rows.slice(0, 5).map(r => `<div class="dhrow"><div><b>${esc(r.name)}</b><div class="sub">${esc(r.gpu || (r.instance_id ? "instance " + r.instance_id : ""))}</div></div>
+      <div class="dhist">${rows.slice(0, 5).map(r => `<div class="dhrow"><div><b>${esc(r.name)}</b><div class="sub">${paperOf(pkR(r)) ? "📄 " + esc(paperOf(pkR(r))) + " · " : ""}${esc(r.gpu || (r.instance_id ? "instance " + r.instance_id : ""))}</div></div>
           <div class="num">${hrs(r.sec)}</div><div class="num"><b>${r.cost == null ? "–" : (r.exact ? "" : "≈ ") + money(r.cost)}</b></div>
           <div><span class="badge b-${r.status[0]}">${r.status[1]}</span></div></div>`).join("") || `<div class="sub" style="padding:8px 0">Chưa thuê máy nào trong 7 ngày qua.</div>`}
         ${rows.length > 5 ? `<div class="sub" style="padding-top:6px">+${rows.length - 5} máy khác</div>` : ""}</div>`;
   }
   return `<section class="detail dblock" style="margin-top:0"><div class="dhead"><h2>Máy đang chạy</h2>${d ? `<span class="badge b-running">${nLive}</span>` : ""}
-      <span class="sp" style="flex:1"></span><button class="sm" data-view="live">Xem chi tiết →</button></div>${live}</section>
+      <span class="sp" style="flex:1"></span><button class="sm" data-view="live">Xem chi tiết →</button></div>${banner}${live}</section>
     <section class="detail dblock"><div class="dhead"><h2>Lịch sử thuê 7 ngày gần nhất</h2><span class="sp" style="flex:1"></span>
       <button class="sm" id="dHistAll">Xem lịch sử đầy đủ →</button></div>${hist}</section>`;
 }
@@ -801,8 +878,26 @@ function historyView(){
   if (!S.hist) return `<div class="empty">Đang tải lịch sử…</div>`;
   const [from, to] = periodRange(S.hMode, S.hRef);
   const a = Math.floor(from.getTime() / 1000), b = Math.floor(to.getTime() / 1000);
-  const { rows, ch, storage } = buildRows(a, b);
-  S.hRows = rows; S.hPeriod = periodLabel(S.hMode, from, to);
+  const built = buildRows(a, b);
+  const { ch, storage } = built;
+  const allRows = built.rows;
+  for (const r of allRows) r.paper = paperOf(pkR(r));
+  const papersIn = [...new Set(allRows.map(r => r.paper).filter(Boolean))].sort((x, y) => x.localeCompare(y, "vi"));
+  if (S.hPaper && S.hPaper !== "__none" && !papersIn.includes(S.hPaper) && !(S.data?.papers?.list || []).includes(S.hPaper)) S.hPaper = "";
+  const rows = !S.hPaper ? allRows : S.hPaper === "__none" ? allRows.filter(r => !r.paper) : allRows.filter(r => r.paper === S.hPaper);
+  S.hRows = rows; S.hPeriod = periodLabel(S.hMode, from, to) + (S.hPaper ? ` · ${S.hPaper === "__none" ? "Chưa gắn bài báo" : "Bài: " + S.hPaper}` : "");
+  // chi phí theo bài báo (trong kỳ, trước khi lọc)
+  const byPaper = {};
+  for (const r of allRows){ const k = r.paper || "__none"; const g = byPaper[k] ||= { n: 0, sec: 0, cost: 0, est: false };
+    g.n++; g.sec += r.sec; g.cost += r.cost || 0; if (!r.exact && r.cost != null) g.est = true; }
+  const paperTbl = Object.keys(byPaper).length && (papersIn.length || byPaper.__none?.n !== allRows.length) ? `<section class="detail flat-m" style="margin:0 0 14px">
+    <h3 style="margin-top:0">Chi phí theo bài báo</h3><div class="tw"><table class="rt ptbl"><tr><th>Bài báo</th><th class="num">Số máy</th><th class="num">Giờ thuê</th><th class="num">Chi phí</th><th class="num">Tỉ lệ</th></tr>
+    ${Object.entries(byPaper).sort((x, y) => y[1].cost - x[1].cost).map(([k, g]) => {
+      const tot = allRows.reduce((t, r) => t + (r.cost || 0), 0) || 1;
+      return `<tr class="${S.hPaper === k ? "selrow" : ""}"><td class="ttl"><button class="linkbtn" data-hpaperpick="${esc(k)}">${k === "__none" ? "<i>Chưa gắn bài báo</i>" : "📄 " + esc(k)}</button></td>
+        <td class="num">${g.n}</td><td class="num">${hrs(g.sec)}</td><td class="num"><b>${(g.est ? "≈ " : "") + money(g.cost)}</b></td>
+        <td class="num"><span class="pbar"><i style="width:${(g.cost / tot * 100).toFixed(0)}%"></i></span> ${(g.cost / tot * 100).toFixed(0)}%</td></tr>`;
+    }).join("")}</table></div></section>` : "";
   const nSel = rows.filter(r => S.hSel.has(r.key)).length;
   const selBar = rows.length ? `<div class="hctl" style="margin:0 0 8px">
       <span class="sub">${nSel ? `Đã chọn <b style="color:var(--text)">${nSel}</b> máy` : "Tick vào các máy để tổng hợp"}</span>
@@ -834,7 +929,7 @@ function historyView(){
 
   const dt = t => new Date(t * 1000).toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   const table = !rows.length ? `<div class="empty">${ch === null ? "Đang tải…" : "Không có máy nào được thuê trong khoảng này."}</div>` :
-    `<section class="detail flat-m" style="margin:0"><div class="tw"><table class="rt hist"><tr><th style="width:28px"><input type="checkbox" id="hAll" aria-label="Chọn tất cả" ${rows.length && rows.every(r => S.hSel.has(r.key)) ? "checked" : ""}></th><th>Máy</th><th>GPU</th><th>Bắt đầu – kết thúc</th>
+    `<section class="detail flat-m" style="margin:0"><div class="tw"><table class="rt hist"><tr><th style="width:28px"><input type="checkbox" id="hAll" aria-label="Chọn tất cả" ${rows.length && rows.every(r => S.hSel.has(r.key)) ? "checked" : ""}></th><th>Máy</th><th>Bài báo</th><th>GPU</th><th>Bắt đầu – kết thúc</th>
       <th class="num">Giờ thuê</th><th class="num">$/giờ</th><th class="num">Chi phí</th><th>Run</th><th>Trạng thái</th><th></th></tr>
     ${rows.map(r => {
       const runs = Object.entries(r.h?.runs || {});
@@ -844,6 +939,7 @@ function historyView(){
         : `<span title="Ước tính = giá/giờ × thời gian agent thấy máy chạy">≈ ${money(r.cost)}</span>`;
       return `<tr class="${S.hSel.has(r.key) ? "selrow" : ""}"><td class="cbx"><input type="checkbox" data-hsel="${esc(r.key)}" aria-label="Chọn ${esc(r.name)}" ${S.hSel.has(r.key) ? "checked" : ""}></td><td class="ttl"><b>${esc(r.name)}</b><div class="sub mono">${esc(r.instance_id ? "instance " + r.instance_id : r.h?.hostname || "")}</div>
           ${r.h?.note ? `<div class="sub">${esc(r.h.note)}</div>` : ""}${r.src === "vast" && !r.h ? `<div class="sub">chưa có agent</div>` : ""}</td>
+        <td>${paperChip(pkR(r))}</td>
         <td>${r.gpu ? esc(r.gpu) : r.exact ? `<span class="sub">${esc(r.c.description).slice(0, 60)}</span>` : "–"}</td>
         <td>${dt(r.start)} – ${label === "Đang thuê" ? "nay" : dt(r.end)}${r.h?.segs?.length > 1 && !r.exact ? `<div class="sub">${r.h.segs.length} đoạn chạy</div>` : ""}</td>
         <td class="num">${hrs(r.sec)}</td>
@@ -862,17 +958,34 @@ function historyView(){
       ${S.hMode === "ndays" ? `<select id="hDays" aria-label="Số ngày">${Array.from({ length: 30 }, (_, i) => i + 1).map(n =>
         `<option value="${n}" ${n === S.hDays ? "selected" : ""}>${n} ngày</option>`).join("")}</select>` : ""}
       <div class="pnav"><button id="hPrev" aria-label="Kỳ trước">◀</button><span class="period">${periodLabel(S.hMode, from, to)}</span><button id="hNext" aria-label="Kỳ sau">▶</button></div>
-      <div class="pdate">${inp}<button id="hToday" class="sm">Hôm nay</button></div><div class="srcnote">${srcNote}</div></div>
+      <div class="pdate">${inp}<button id="hToday" class="sm">Hôm nay</button></div>
+      <div class="pfilter"><select id="hPaperSel" aria-label="Lọc theo bài báo">
+        <option value="">Tất cả bài báo</option>
+        ${[...new Set([...papersIn, ...(S.hPaper && S.hPaper !== "__none" ? [S.hPaper] : [])])].map(x => `<option value="${esc(x)}" ${S.hPaper === x ? "selected" : ""}>📄 ${esc(x)}</option>`).join("")}
+        <option value="__none" ${S.hPaper === "__none" ? "selected" : ""}>Chưa gắn bài báo</option></select></div><div class="srcnote">${srcNote}</div></div>
     <div class="tiles">
       <div class="tile"><div class="sub">Số máy đã thuê</div><div class="v">${rows.length}</div></div>
       <div class="tile"><div class="sub">Tổng giờ thuê</div><div class="v">${hrs(tot)}</div></div>
       <div class="tile"><div class="sub">Tổng chi phí</div><div class="v">${priced.length || storage ? money(cost) : "–"}</div>
         <div class="sub">${[est ? `${est} máy là ước tính` : "", missing ? `${missing} máy chưa có giá` : ""].filter(Boolean).join(" · ")}</div></div>
       <div class="tile"><div class="sub">Trong đó lưu trữ (volume)</div><div class="v">${ch?.available ? money(storage) : "–"}</div></div>
-    </div>${chart}${selBar}${table}${S.sumOpen ? summaryModal() : ""}
+    </div>${chart}${paperTbl}${selBar}${table}${S.sumOpen ? summaryModal() : ""}
     <div class="sub" style="margin-top:10px">Máy có hoá đơn vast.ai hiển thị số tiền thật (GPU + ổ đĩa + băng thông, rê chuột vào số tiền để xem chi tiết). Máy chưa có trong hoá đơn (vd đang chạy) dùng số ước tính "≈". Tên máy và run lấy từ agent nếu máy có cài agent.</div>`;
 }
 
+function paperGroups(sel){
+  const g = {};
+  for (const r of sel){ const k = r.paper || "Chưa gắn bài báo"; const x = g[k] ||= { n: 0, sec: 0, cost: 0, est: false };
+    x.n++; x.sec += r.sec; x.cost += r.cost || 0; if (!r.exact && r.cost != null) x.est = true; }
+  return Object.entries(g).sort((a, b) => b[1].cost - a[1].cost);
+}
+function paperSubtotalHTML(sel){
+  const gs = paperGroups(sel);
+  if (gs.length < 2 && !(gs[0] && gs[0][0] !== "Chưa gắn bài báo")) return "";
+  return `<h3 style="margin-top:4px">Theo bài báo</h3><div class="tw"><table class="rt"><tr><th>Bài báo</th><th class="num">Số máy</th><th class="num">Giờ</th><th class="num">Chi phí</th></tr>
+    ${gs.map(([k, x]) => `<tr><td class="ttl"><b>${esc(k)}</b></td><td class="num">${x.n}</td><td class="num">${(x.sec / 3600).toFixed(1)}</td><td class="num"><b>${(x.est ? "≈ " : "") + money(x.cost)}</b></td></tr>`).join("")}
+    </table></div><h3>Chi tiết từng máy</h3>`;
+}
 function summaryModal(){
   const sel = (S.hRows || []).filter(r => S.hSel.has(r.key));
   const totSec = sel.reduce((t, r) => t + r.sec, 0);
@@ -884,12 +997,14 @@ function summaryModal(){
   return `<div class="modal-bg" id="mBg"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mT">
     <div class="dhead"><h2 id="mT">Tổng hợp ${sel.length} máy</h2><span class="sub">${esc(S.hPeriod)}</span><span class="sp" style="flex:1"></span>
       <div class="mbtns"><button class="sm primary" id="mPdf">Xuất PDF</button><button class="sm" id="mCopy">Copy</button><button class="sm" id="mClose" aria-label="Đóng">✕</button></div></div>
-    <div class="tw"><table class="rt"><tr><th>#</th><th>Máy</th><th>GPU</th><th>Thời gian</th><th class="num">Giờ</th><th class="num">$/giờ</th><th class="num">Chi phí</th></tr>
+    ${paperSubtotalHTML(sel)}
+    <div class="tw"><table class="rt"><tr><th>#</th><th>Máy</th><th>Bài báo</th><th>GPU</th><th>Thời gian</th><th class="num">Giờ</th><th class="num">$/giờ</th><th class="num">Chi phí</th></tr>
       ${sel.map((r, i) => `<tr><td class="idx">${i + 1}</td><td class="ttl"><b>${esc(r.name)}</b>${r.instance_id ? `<div class="sub mono">instance ${esc(r.instance_id)}</div>` : ""}</td>
+        <td>${r.paper ? esc(r.paper) : `<span class="sub">–</span>`}</td>
         <td>${esc(r.gpu || "–")}</td><td>${dt(r.start)} – ${r.status[1] === "Đang thuê" ? "nay" : dt(r.end)}</td>
         <td class="num">${(r.sec / 3600).toFixed(1)}</td><td class="num">${r.dph != null ? "$" + r.dph.toFixed(3) : "–"}</td>
         <td class="num">${r.cost == null ? "–" : (r.exact ? "" : "≈ ") + money(r.cost)}</td></tr>`).join("")}
-      <tr class="totrow"><td class="idx"></td><td colspan="3" class="ttl"><b>Tổng cộng</b></td><td class="num"><b>${(totSec / 3600).toFixed(1)}</b></td><td></td>
+      <tr class="totrow"><td class="idx"></td><td colspan="4" class="ttl"><b>Tổng cộng</b></td><td class="num"><b>${(totSec / 3600).toFixed(1)}</b></td><td></td>
         <td class="num"><b>${money(exact + est)}</b></td></tr></table></div>
     <div class="tiles" style="margin:14px 0 0">
       <div class="tile"><div class="sub">Tổng tiền</div><div class="v">${money(exact + est)}</div>
@@ -920,18 +1035,19 @@ async function exportPdf(btn){
     const noPrice = sel.filter(r => r.cost == null).length;
     const usd = v => v == null ? "–" : "$" + v.toFixed(2);
     const H = t => ({ text: t, style: "th" });
-    const body = [[H("#"), H("Máy"), H("GPU"), H("Thời gian thuê"), { text: "Giờ", style: "th", alignment: "right" },
+    const body = [[H("#"), H("Máy"), H("Bài báo"), H("GPU"), H("Thời gian thuê"), { text: "Giờ", style: "th", alignment: "right" },
       { text: "$/giờ", style: "th", alignment: "right" }, { text: "Chi phí", style: "th", alignment: "right" }]];
     sel.forEach((r, i) => body.push([
       String(i + 1),
       { stack: [{ text: r.name, bold: true }, r.instance_id ? { text: "instance " + r.instance_id, color: "#6a7380", fontSize: 7.5 } : ""] },
+      r.paper || "–",
       r.gpu || "–",
       `${dt(r.start)}\nđến ${r.status[1] === "Đang thuê" ? "nay (đang thuê)" : dt(r.end)}`,
       { text: (r.sec / 3600).toFixed(1), alignment: "right" },
       { text: r.dph != null ? "$" + r.dph.toFixed(3) : "–", alignment: "right" },
       { text: r.cost == null ? "–" : (r.exact ? "" : "≈ ") + usd(r.cost), alignment: "right" },
     ]));
-    body.push([{ text: "Tổng cộng", colSpan: 4, bold: true }, {}, {}, {},
+    body.push([{ text: "Tổng cộng", colSpan: 5, bold: true }, {}, {}, {}, {},
       { text: (totSec / 3600).toFixed(1), bold: true, alignment: "right" }, "",
       { text: usd(exact + est), bold: true, alignment: "right" }]);
     const kv = (k, v, sub) => ({ stack: [{ text: k, color: "#6a7380", fontSize: 8 }, { text: v, fontSize: 15, bold: true, margin: [0, 2, 0, 0] },
@@ -946,7 +1062,13 @@ async function exportPdf(btn){
       content: [
         { text: "Tổng hợp thuê máy vast.ai", style: "h1" },
         { text: `${S.hPeriod} · ${sel.length} máy · xuất lúc ${new Date().toLocaleString("vi-VN")}`, color: "#6a7380", margin: [0, 3, 0, 14] },
-        { table: { widths: ["auto", "*", 80, 92, 34, 44, 56], headerRows: 1, body },
+        ...(() => { const gs = paperGroups(sel); if (gs.length < 2 && !(gs[0] && gs[0][0] !== "Chưa gắn bài báo")) return [];
+          return [{ text: "Theo bài báo", bold: true, fontSize: 11, margin: [0, 0, 0, 6] },
+            { table: { widths: ["*", 50, 50, 70], headerRows: 1, body: [[H("Bài báo"), { text: "Số máy", style: "th", alignment: "right" }, { text: "Giờ", style: "th", alignment: "right" }, { text: "Chi phí", style: "th", alignment: "right" }],
+              ...gs.map(([k, x]) => [{ text: k, bold: true }, { text: String(x.n), alignment: "right" }, { text: (x.sec / 3600).toFixed(1), alignment: "right" }, { text: (x.est ? "≈ " : "") + usd(x.cost), alignment: "right", bold: true }])] },
+              layout: { hLineColor: () => "#e3e6eb", vLineWidth: () => 0, hLineWidth: () => 0.6, paddingTop: () => 4, paddingBottom: () => 4 }, margin: [0, 0, 0, 14] },
+            { text: "Chi tiết từng máy", bold: true, fontSize: 11, margin: [0, 0, 0, 6] }]; })(),
+        { table: { widths: ["auto", "*", 70, 66, 80, 30, 40, 52], headerRows: 1, body },
           layout: { hLineColor: () => "#e3e6eb", vLineWidth: () => 0, hLineWidth: (i, node) => (i === node.table.body.length - 1 ? 1.2 : 0.6),
             fillColor: (row, node) => row === node.table.body.length - 1 ? "#eef3fe" : row > 0 && row % 2 === 0 ? "#f7f8fa" : null,
             paddingTop: () => 5, paddingBottom: () => 5 } },
@@ -968,15 +1090,24 @@ async function exportPdf(btn){
 }
 function summaryText(){
   const sel = (S.hRows || []).filter(r => S.hSel.has(r.key));
-  const lines = [`Tổng hợp thuê máy vast.ai — ${S.hPeriod}`, ["#", "Máy", "Instance", "GPU", "Giờ", "$/giờ", "Chi phí (USD)"].join("\t")];
-  sel.forEach((r, i) => lines.push([i + 1, r.name, r.instance_id || "", r.gpu || "", (r.sec / 3600).toFixed(1),
+  const lines = [`Tổng hợp thuê máy vast.ai — ${S.hPeriod}`, ["#", "Máy", "Instance", "Bài báo", "GPU", "Giờ", "$/giờ", "Chi phí (USD)"].join("\t")];
+  sel.forEach((r, i) => lines.push([i + 1, r.name, r.instance_id || "", r.paper || "", r.gpu || "", (r.sec / 3600).toFixed(1),
     r.dph != null ? r.dph.toFixed(3) : "", r.cost != null ? (r.exact ? "" : "~") + r.cost.toFixed(2) : ""].join("\t")));
   const tot = sel.reduce((t, r) => t + (r.cost || 0), 0), h = sel.reduce((t, r) => t + r.sec, 0) / 3600;
-  lines.push(["", "Tổng cộng", "", "", h.toFixed(1), "", tot.toFixed(2)].join("\t"));
+  lines.push(["", "Tổng cộng", "", "", "", h.toFixed(1), "", tot.toFixed(2)].join("\t"));
+  const gs = paperGroups(sel);
+  if (gs.length > 1 || (gs[0] && gs[0][0] !== "Chưa gắn bài báo")){
+    lines.push("", ["Bài báo", "Số máy", "Giờ", "Chi phí (USD)"].join("\t"));
+    for (const [k, x] of gs) lines.push([k, x.n, (x.sec / 3600).toFixed(1), (x.est ? "~" : "") + x.cost.toFixed(2)].join("\t"));
+  }
   return lines.join("\n");
 }
 
 function bindHistory(){
+  $("#hPaperSel")?.addEventListener("change", e => { S.hPaper = e.target.value; lsSet("vm.hpaper", S.hPaper); S.hSel.clear(); e.target.blur(); render(true); });
+  document.querySelectorAll("[data-hpaperpick]").forEach(b => b.onclick = () => {
+    const k = b.dataset.hpaperpick; S.hPaper = S.hPaper === k ? "" : k; lsSet("vm.hpaper", S.hPaper); S.hSel.clear(); render(true);
+  });
   $("#hDays")?.addEventListener("change", e => { S.hDays = +e.target.value; lsSet("vm.hdays", S.hDays); e.target.blur(); render(true); });
   document.querySelectorAll("[data-hsel]").forEach(cb => cb.onchange = () => {
     cb.checked ? S.hSel.add(cb.dataset.hsel) : S.hSel.delete(cb.dataset.hsel); render(true);
@@ -1032,6 +1163,7 @@ function bind(){
   });
   bindHistory();
   bindDashboard();
+  bindPapers();
   $("#bO")?.addEventListener("click", () => { S.token = ""; lsSet("vm.token", ""); render(); });
   $("#bN")?.addEventListener("click", async () => { if ("Notification" in window) await Notification.requestPermission(); render(); });
   document.querySelectorAll(".card[data-id]").forEach(c => c.onclick = () => {
@@ -1087,7 +1219,8 @@ async function kill(pid){
 
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
-  if (S.sumOpen){ S.sumOpen = false; render(true); } else if (S.sideOpen){ S.sideOpen = false; render(true); }
+  if (S.paperEdit){ S.paperEdit = null; render(true); }
+  else if (S.sumOpen){ S.sumOpen = false; render(true); } else if (S.sideOpen){ S.sideOpen = false; render(true); }
 });
 document.addEventListener("focusout", () => setTimeout(() => { if (S.dirty) render(); }, 0));
 render();

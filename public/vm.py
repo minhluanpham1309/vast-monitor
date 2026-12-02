@@ -2,7 +2,7 @@
 
 Dùng:
     from vm import vm_start, vm_log, vm_finish
-    vm_start("phobert_lr2e-5", config=vars(args))   # bật agent (nếu đang ở trên vast) + ghi run
+    vm_start("phobert_lr2e-5", config=vars(args), paper="ViSportSent")   # bật agent + ghi run + gắn bài báo
     for epoch in ...:
         vm_log("phobert_lr2e-5", epoch=epoch, loss=loss, val_f1=f1)
     vm_finish("phobert_lr2e-5", status="done")
@@ -56,7 +56,7 @@ def _write(run, rec):
         print("[vast-monitor] log error:", e, file=sys.stderr)
 
 
-def vm_start(run=None, config=None):
+def vm_start(run=None, config=None, paper=None):
     """Tải và chạy agent nền (chỉ một bản), rồi đánh dấu bắt đầu run."""
     if not _enabled():
         if os.environ.get("CONTAINER_ID") or os.environ.get("VAST_CONTAINERLABEL"):
@@ -73,12 +73,16 @@ def vm_start(run=None, config=None):
             if not os.path.exists(path):
                 raise
             print("[vast-monitor] dùng agent đã tải trước:", e, file=sys.stderr)
+        env = dict(os.environ)
+        if paper:
+            env["VM_PAPER"] = str(paper)
         subprocess.Popen([sys.executable, path], stdout=open(os.path.join(_DIR, "agent.log"), "a"),
-                         stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+                         stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True, env=env)
     except Exception as e:
         print("[vast-monitor] không bật được agent:", e, file=sys.stderr)
     if run:
-        _write(run, {"_type": "start", "config": config, "pid": os.getpid(), "argv": sys.argv})
+        _write(run, {"_type": "start", "config": config, "paper": paper or os.environ.get("VM_PAPER"),
+                     "pid": os.getpid(), "argv": sys.argv})
 
 
 def vm_log(run, **metrics):

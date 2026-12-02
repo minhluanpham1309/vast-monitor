@@ -100,7 +100,9 @@ export const K = {
   events: "vm:ev",
   hist: "vm:hist",                 // hash: id -> lịch sử thuê (không TTL, không xoá khi instance bị huỷ)
   hlock: id => `vm:hlock:${id}`,
-  gone: id => `vm:gone:${id}`,     // máy đã bị xoá tay: chặn agent gửi lại trong 30 ngày
+  gone: id => `vm:gone:${id}`,
+  paper: "vm:paper",               // hash: "i:<instance_id>" | "m:<machine_id>" -> tên bài báo (giữ vĩnh viễn)
+  papers: "vm:papers",             // set: các tên bài báo đã dùng (để gợi ý)     // máy đã bị xoá tay: chặn agent gửi lại trong 30 ngày
 };
 
 export async function forget(id, reason = "removed", at = null) {
@@ -246,4 +248,15 @@ export async function purge(id) {
   }
   await pipeline(cmds);
   return { events_removed: evs.length - keep.length };
+}
+
+
+/** Khoá gắn bài báo cho một máy: theo instance id của vast (khớp được cả hoá đơn), nếu không có thì theo id máy. */
+export const paperKey = (instanceId, machineId) => (instanceId ? `i:${instanceId}` : `m:${machineId}`);
+
+export async function paperMap() {
+  const [flat, list] = await pipeline([["HGETALL", K.paper], ["SMEMBERS", K.papers]]);
+  const map = {};
+  for (let i = 0; i < (flat || []).length; i += 2) map[flat[i]] = flat[i + 1];
+  return { map, list: (list || []).sort((a, b) => a.localeCompare(b, "vi")) };
 }

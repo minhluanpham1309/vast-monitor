@@ -1,6 +1,6 @@
 // GET    /api/machines        — danh sách máy + sự kiện (cần VIEW_TOKEN)
 // DELETE /api/machines?id=..  — xoá một máy: trạng thái, log, sự kiện (giữ lịch sử thuê); agent của máy đó bị chặn
-import { K, checkEnv, isViewer, pipeline, purge, query, reconcile, redis, send } from "./_lib.js";
+import { K, checkEnv, isViewer, paperMap, pipeline, purge, query, reconcile, redis, send } from "./_lib.js";
 
 export default async function handler(req, res) {
   if (!checkEnv(res)) return;
@@ -41,6 +41,7 @@ export default async function handler(req, res) {
       events,
       removed: r.removed.concat(gone),
       vast_api: Boolean(process.env.VAST_API_KEY),
+      papers: await paperMap(),
     });
   } catch (e) {
     send(res, 500, { error: String(e.message || e) });
